@@ -17,7 +17,8 @@
   - Änderungen: gespeicherte Änderungen sofort übernehmen ja/nein (changes.auto_merge)
   - Updates: automatisch einspielen ja/nein, installierte Version (docs/UPDATES.md)
   - Limits (GhostWriter #62): KI-Budget und Actions-Minuten je Monat; unter 10 %
-    pausiert die Update-Automatik, unter 20 % gibt es eine Vorwarnung
+    pausiert die Update-Automatik, unter 20 % gibt es eine Vorwarnung. Optional
+    Actions-Budget in USD (GhostWriter #787), nur mit ACTIONS_BUDGET_FIELD
   - Weitere Formulare: „Ausgabeoptionen“ (Satz, Umschlag, Druck) und „KI-Angabe im Buch“
   - Abbrechen und Speichern
 
@@ -34,6 +35,10 @@
   - {{GW_UPDATE_HINT}}      Hinweis, z. B. Workflow-Dateien ohne Token nicht aktualisiert; leer = entfällt
   - {{LIMIT_BUDGET}}        limits.ai_budget_monthly (Zahl in Projektwährung); leer = keine Prüfung
   - {{LIMIT_MINUTES}}       limits.actions_minutes_monthly (Minuten); leer = keine Prüfung
+  - {{ACTIONS_BUDGET_FIELD}} „1“ = Feld „Actions-Budget“ zeigen und senden (GhostWriter #787, UI #78);
+                            fehlt oder leer = Feld entfällt, die Nachricht bleibt wie bisher (ältere Programmstände
+                            erlauben limits.actions_budget_monthly im Schema nicht)
+  - {{LIMIT_ACTIONS_BUDGET}} limits.actions_budget_monthly (USD je Monat, wie bei GitHub eingestellt); leer = kein Budget
   - {{LIMIT_SUMMARY}}       Stand, z. B. „KI-Budget 62 % übrig (3,80 von 10,00 €)“ oder „Keine Limits eingestellt.“
   - {{AI_DISCLOSURE_TEXT}}  KI-Angabe im Buch, kurz, z. B. „kurz, im Impressum“ oder „keine“ (GhostWriter #78)
   Fehlt typesetting in ghostwriter.yml, gelten die Vorgaben aus docs/DATA-MODEL.md.
@@ -49,7 +54,8 @@
 
   Nachrichten: Klartextzeile plus Kurzform `gw:aktion schlüssel=wert` bzw. Block ```gw mit JSON, siehe BEFUELLUNG.md in GhostWriter.
   Aktionen: project.settings.update {fact_checking_default, typesetting: {page_size, font,
-            font_size, title_page, imprint, toc, toc_depth}, updates: {auto}, changes: {auto_merge}}, form.cancel,
+            font_size, title_page, imprint, toc, toc_depth}, updates: {auto}, changes: {auto_merge},
+            limits: {ai_budget_monthly, actions_minutes_monthly, actions_budget_monthly (nur mit ACTIONS_BUDGET_FIELD)}}, form.cancel,
             project.output.open, project.ai_disclosure.open
 
   Voraussetzungen der Darstellungsumgebung: CSS-Variablen des Hosts
@@ -75,7 +81,7 @@
 <div style="padding:1rem 0">
   <form class="gw-f" id="gw-einstellungen" novalidate
     data-fc="{{FACT_CHECK_DEFAULT}}" data-page="{{PAGE_SIZE}}" data-font="{{FONT}}" data-size="{{FONT_SIZE}}"
-    data-title="{{TITLE_PAGE}}" data-imprint="{{IMPRINT}}" data-toc="{{TOC}}" data-depth="{{TOC_DEPTH}}" data-upd="{{UPDATES_AUTO}}" data-merge="{{CHANGES_AUTO_MERGE}}" data-budget="{{LIMIT_BUDGET}}" data-minutes="{{LIMIT_MINUTES}}"
+    data-title="{{TITLE_PAGE}}" data-imprint="{{IMPRINT}}" data-toc="{{TOC}}" data-depth="{{TOC_DEPTH}}" data-upd="{{UPDATES_AUTO}}" data-merge="{{CHANGES_AUTO_MERGE}}" data-budget="{{LIMIT_BUDGET}}" data-minutes="{{LIMIT_MINUTES}}" data-abudget="{{LIMIT_ACTIONS_BUDGET}}" data-abudget-on="{{ACTIONS_BUDGET_FIELD}}"
     style="border:0.5px solid var(--border);border-radius:16px;background:var(--surface-1);padding:var(--pad-lg);display:flex;flex-direction:column;gap:var(--gap-lg)">
     <div style="display:flex;align-items:center;gap:var(--gap-sm)">
       <i class="ti ti-settings" style="font-size:18px;color:var(--text-secondary)" aria-hidden="true"></i>
@@ -191,6 +197,11 @@
           <label for="gw-minutes">{{t:ui.monthly_actions_minutes}} <span class="hint">{{t:ui.blank_do_not_check}}</span></label>
           <input type="number" id="gw-minutes" min="0" step="100" inputmode="numeric" placeholder="{{t:ui.e_g_2000}}">
         </div>
+        <div data-gw-if="ACTIONS_BUDGET_FIELD">
+          <label for="gw-abudget">{{t:ui.monthly_actions_budget}} <span class="hint">{{t:ui.actions_budget_usd_blank_none}}</span></label>
+          <input type="number" id="gw-abudget" min="0" step="any" inputmode="decimal" placeholder="{{t:ui.e_g_40}}">
+          <div class="hint" style="margin-top:4px;line-height:1.5">{{t:ui.actions_budget_hint}}</div>
+        </div>
       </div>
       <div style="font-size:12px;color:var(--text-muted);margin-top:6px;line-height:1.5">{{t:ui.daily_automatic_updates_pause_below_10_until_next_month_a_warning_appears_below_20_manual_steps_remain_availab}}</div>
     </div>
@@ -210,9 +221,11 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
   set('gw-fc',ds.fc);set('gw-page',ds.page);set('gw-font',ds.font);set('gw-size',ds.size);set('gw-depth',ds.depth);
   $('gw-title').checked=ds.title==='true';$('gw-imprint').checked=ds.imprint==='true';$('gw-toc').checked=ds.toc==='true';$('gw-upd').checked=ds.upd!=='false';$('gw-merge').checked=ds.merge==='true';
   $('gw-budget').value=ds.budget||'';$('gw-minutes').value=ds.minutes||'';
+  var abOn=ds.abudgetOn==='1';
+  if(abOn)$('gw-abudget').value=/^\d+(\.\d+)?$/.test(ds.abudget||'')?ds.abudget:'';
   function num(id){var v=$(id).value.trim();return v===''?null:+v;}
   if(!$('gw-upd-hint').textContent.trim())$('gw-upd-hint').remove();
-  function data(){return {fact_checking_default:$('gw-fc').value,typesetting:{page_size:$('gw-page').value,font:$('gw-font').value,font_size:+$('gw-size').value,title_page:$('gw-title').checked,imprint:$('gw-imprint').checked,toc:$('gw-toc').checked,toc_depth:+$('gw-depth').value},updates:{auto:$('gw-upd').checked},changes:{auto_merge:$('gw-merge').checked},limits:{ai_budget_monthly:num('gw-budget'),actions_minutes_monthly:num('gw-minutes')}};}
+  function data(){var d={fact_checking_default:$('gw-fc').value,typesetting:{page_size:$('gw-page').value,font:$('gw-font').value,font_size:+$('gw-size').value,title_page:$('gw-title').checked,imprint:$('gw-imprint').checked,toc:$('gw-toc').checked,toc_depth:+$('gw-depth').value},updates:{auto:$('gw-upd').checked},changes:{auto_merge:$('gw-merge').checked},limits:{ai_budget_monthly:num('gw-budget'),actions_minutes_monthly:num('gw-minutes')}};if(abOn)d.limits.actions_budget_monthly=num('gw-abudget');return d;}
   var start=JSON.stringify(data()),done=false;
   function refresh(){$('gw-depth').disabled=done||!$('gw-toc').checked;$('gw-save').disabled=done||JSON.stringify(data())===start;}
   f.addEventListener('change',refresh);f.addEventListener('input',refresh);
