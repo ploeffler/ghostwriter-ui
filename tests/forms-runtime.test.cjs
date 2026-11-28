@@ -9,7 +9,7 @@ function mount(name,seed={}){
   const element={innerHTML:'',querySelectorAll:()=>[]};
   function node(id){
     if(nodes[id])return nodes[id];
-    const n={value:seed[id]===undefined?'':seed[id],textContent:'',hidden:true,disabled:false,selectedIndex:1,dataset:{chapter:'ch-stable',num:'2',prefix:'buch/',fc:'requested'},style:{},handlers:{},focus(){this.focused=true;},setAttribute(k,v){this[k]=v;},addEventListener(e,fn){this.handlers[e]=fn;},querySelectorAll(selector){return selector==='li'?(seed.taken||[]):[];}};
+    const n={value:seed[id]===undefined?'':seed[id],textContent:'',hidden:true,disabled:false,selectedIndex:1,dataset:Object.assign({chapter:'ch-stable',num:'2',prefix:'buch/',fc:'requested'},seed.dataset||{}),style:{},handlers:{},focus(){this.focused=true;},remove(){this.removed=true;},setAttribute(k,v){this[k]=v;},addEventListener(e,fn){this.handlers[e]=fn;},querySelectorAll(selector){return selector==='li'?(seed.taken||[]):[];}};
     nodes[id]=n;return n;
   }
   const document={getElementById:node,querySelectorAll:()=>[]};
@@ -118,3 +118,21 @@ assert.equal(duplicate.sent.length,0);
 const empty=mount('buch-anlegen');empty.node('gw-create').handlers.click();assert.equal(empty.sent.length,0);assert.equal(empty.node('gw-wt-err').hidden,false);
 empty.node('gw-cancel').handlers.click();assert.equal(payload(empty.sent[0]).action,'form.cancel');
 console.log('Five English forms: required fields, duplicates, slugs, cancel, raw values and expected_head_sha passed');
+// Actions-Budget in den Projekteinstellungen (GhostWriter #787, UI #78): nur mit ACTIONS_BUDGET_FIELD
+{
+  const off=mount('projekteinstellungen',{'gw-minutes':'2000'});
+  off.node('gw-budget').value='12';off.node('gw-save').handlers.click();
+  const offData=payload(off.sent[0]);
+  assert.equal(offData.action,'project.settings.update');
+  assert(!('actions_budget_monthly' in offData.limits),'ohne Schalter bleibt die Nachricht wie bisher');
+  const literal=mount('projekteinstellungen',{dataset:{abudgetOn:'{{ACTIONS_BUDGET_FIELD}}',abudget:'{{LIMIT_ACTIONS_BUDGET}}'}});
+  literal.node('gw-budget').value='12';literal.node('gw-save').handlers.click();
+  assert(!('actions_budget_monthly' in payload(literal.sent[0]).limits));
+  const on=mount('projekteinstellungen',{dataset:{abudgetOn:'1',abudget:'40'}});
+  assert.equal(on.node('gw-abudget').value,'40');
+  on.node('gw-abudget').value='25.5';on.node('gw-save').handlers.click();
+  assert.equal(payload(on.sent[0]).limits.actions_budget_monthly,25.5);
+  const cleared=mount('projekteinstellungen',{dataset:{abudgetOn:'1',abudget:'40'}});
+  cleared.node('gw-abudget').value='';cleared.node('gw-save').handlers.click();
+  assert.equal(payload(cleared.sent[0]).limits.actions_budget_monthly,null);
+}
