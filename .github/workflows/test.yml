@@ -14,6 +14,13 @@ jobs:
         with:
           node-version: '22'
       - run: python3 build.py
+      - name: Versionszähler (nur Warnung, GhostWriter #837)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q --depth 1 origin "${{ github.base_ref }}"
+          if ! git diff --quiet FETCH_HEAD -- dist templates i18n && git diff --quiet FETCH_HEAD -- VERSION; then
+            echo "::warning::dist/, templates/ oder i18n/ geändert, aber VERSION nicht erhöht (-dev.N hochzählen, siehe README, Abschnitt Version)"
+          fi
       - run: git diff --exit-code -- dist/gw.js i18n/template-keys.json
       - run: python3 -m unittest discover -s tests -p "test_*.py"
       - run: node tests/runtime.test.cjs
