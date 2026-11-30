@@ -58,7 +58,15 @@ Die Vorlagen in `templates/` sind die Quelle; `dist/gw.js` wird daraus gebaut un
 python3 build.py
 ```
 
-Die Version steht in `VERSION`.
+## Version
+
+Die Version steht in `VERSION` und folgt der Version von [GhostWriter](https://github.com/ploeffler/GhostWriter) (#837); es gibt keine eigene Nummernfolge mehr (bis 0.82.0 zählte die UI selbst).
+
+- **Beim Release** trägt die UI genau die Version des GhostWriter-Releases, mit dem sie ausgeliefert wird, zum Beispiel `1.8.0`.
+- **Dazwischen** trägt jede Änderung an Vorlagen, Sprachdateien oder `dist/` die nächste Vorabnummer: `1.8.0-dev.1`, `1.8.0-dev.2` usw. Ein Release-Kandidat behält `-dev.N`. Die Pull-Request-Prüfung warnt, wenn der Zähler nicht erhöht wurde.
+- **Format:** `X.Y.Z` oder `X.Y.Z-dev.N`. `build.py` bricht bei einer anderen Form ab, der Bau auf GitHub damit auch.
+- **Bindung:** GhostWriter hängt an einem festen Commit (`templates/ui/ghostwriter-ui.yml`); die Nummer dient der Lesbarkeit. Die Version dort muss zu `VERSION` am eingetragenen Commit passen.
+- **Tag:** Nach dem Release setzt der Eigentümer das Tag am eingetragenen Commit, mit demselben Namen wie im Hauptrepository (`v1.8` für 1.8.0, `v1.8.1` für einen Patch-Stand). Es wird nicht automatisch gesetzt.
 
 ---
 

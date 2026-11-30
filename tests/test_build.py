@@ -111,3 +111,29 @@ class UebersichtSymbole(unittest.TestCase):
             self.assertEqual(d['ui.ghostwriting'], word)
             self.assertNotIn('Automated Content Generation', d['ui.automated_content_generation'])
             self.assertNotIn('v0.5', d['ui.unavailable_in_v0_5'] + d['ui.after_v0_5'])
+
+
+class VersionTest(unittest.TestCase):
+    """GhostWriter #837: die UI trägt die Version von GhostWriter (X.Y.Z, dazwischen -dev.N)."""
+
+    def read(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'VERSION'
+            path.write_text(text + '\n', encoding='utf-8')
+            return build.read_version(path)
+
+    def test_valid_versions(self):
+        for text in ('1.8.0', '1.8.0-dev.3', '1.8.1', '10.20.30-dev.12'):
+            self.assertEqual(self.read(text), text)
+
+    def test_invalid_versions_block_build(self):
+        for text in ('0.82', '1.8', '1.8.0-beta', '1.9.0-rc.1', '1.8.0-dev', '1.8.0-dev.', 'v1.8.0', '1.8.0-dev.1-x', '1.8.0 dev.1', ''):
+            with self.assertRaises(SystemExit, msg=text):
+                self.read(text)
+
+    def test_repository_version_is_valid_and_built(self):
+        version = build.read_version(ROOT / 'VERSION')
+        self.assertTrue(version.startswith('1.'), version)
+        built = (ROOT / 'dist' / 'gw.js').read_text(encoding='utf-8')
+        self.assertIn(f'/* GhostWriter UI {version} ', built.splitlines()[0])
+        self.assertIn(f'var VERSION="{version}";', built)

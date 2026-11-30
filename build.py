@@ -9,7 +9,18 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+# Die UI trägt die Version von GhostWriter (#837).
+VERSION_RE = re.compile(r'^\d+\.\d+\.\d+(-dev\.\d+)?$')
+
+
+def read_version(path):
+    text = Path(path).read_text(encoding='utf-8').strip()
+    if not VERSION_RE.fullmatch(text):
+        raise SystemExit(f'VERSION „{text}“ hat nicht die Form X.Y.Z oder X.Y.Z-dev.N')
+    return text
+
+
+VERSION = read_version(ROOT / 'VERSION')
 
 RUNTIME = r'''
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
