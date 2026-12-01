@@ -315,3 +315,13 @@ console.log('Repeated user data is never re-interpreted as a placeholder');
   assert.doesNotMatch(m({mode:'scheduled'}),/start=/);                              // ohne Auswahl im Dokument unverändert
   console.log('Queue start option: later, budget_free, after_approval and the unchanged defaults passed');
 }
+// Gratiskonto-Schalter im Formular „KI-Dienste“ (GhostWriter #836, Stufe 3): Wert aus SERVICE_TIER, Beschriftung de/en, Hinweis zur Datennutzung
+{
+  const svc={SERVICE_ID:'tavily',SERVICE_NAME:'Tavily',SERVICE_GROUP:'search',SERVICE_ROLES:'search',SERVICE_AVAILABLE:'true',SERVICE_ACCESS_OPTIONS:'api',SERVICE_ACCESS:'api',SERVICE_TIER:'free'};
+  const de=GW.renderHtml('ki-dienste',{SERVICES:[svc],ROLES:[]},'de');
+  assert(de.includes('data-tier="free"')&&de.includes('class="s-tier"')&&de.includes('Gratiskonto'));
+  assert(de.includes('unveröffentlichten Manuskripten'));
+  const en=GW.renderHtml('ki-dienste',{SERVICES:[Object.assign({},svc,{SERVICE_TIER:''})],ROLES:[]},'en');
+  assert(en.includes('data-tier=""')&&en.includes('Free account')&&en.includes('unpublished manuscripts'));
+}
+console.log('ki-dienste: free account switch passed');
