@@ -1,0 +1,64 @@
+name: Tag setzen
+
+# Setzt den Release-Tag am Commit von main, dessen VERSION eine Release-Nummer trägt (X.Y.Z, ohne -dev).
+# Tag: v<X.Y> für X.Y.0, sonst v<X.Y.Z> (wie im Hauptrepository, README „Version“). Ein vorhandener Tag wird nie überschrieben.
+# Auslösung: automatisch, wenn ein Push auf main die Datei VERSION ändert, oder von Hand (Actions → „Tag setzen“ → Run workflow
+# auf main; optional mit dem Commit, der getaggt werden soll). Der Tag entsteht mit dem eigenen Token der Action (contents: write).
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit, der getaggt wird (Vorgabe: Spitze von main); VERSION muss dort eine Release-Nummer tragen'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tag-setzen
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.repository == 'ploeffler/ghostwriter-ui' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag anlegen
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -eu
+          commit="${COMMIT:-}"
+          if [ -z "$commit" ]; then commit=$(git rev-parse HEAD); fi
+          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{7,40}$'; then
+            echo "::error::Der Commit muss eine Commit-Kennung sein."; exit 1
+          fi
+          commit=$(git rev-parse --verify "$commit^{commit}")
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::Der Commit $commit liegt nicht auf main."; exit 1
+          fi
+          version=$(git show "$commit:VERSION" | tr -d '[:space:]')
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Version „$version“ ist keine Release-Nummer (X.Y.Z); kein Tag."
+            echo "Kein Tag: Version „$version“ ist keine Release-Nummer." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 0
+          fi
+          major=${version%%.*}; rest=${version#*.}; minor=${rest%%.*}; patch=${rest#*.}
+          if [ "$patch" = "0" ]; then tag="v$major.$minor"; else tag="v$version"; fi
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            at=$(git rev-parse "refs/tags/$tag^{commit}")
+            echo "Der Tag $tag gibt es schon (Commit $at) und bleibt unverändert."
+            echo "Tag $tag vorhanden (Commit $at), unverändert." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 0
+          fi
+          git tag "$tag" "$commit"
+          git push origin "refs/tags/$tag"
+          echo "Tag $tag am Commit $commit gesetzt."
+          echo "Tag $tag am Commit $commit gesetzt." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
