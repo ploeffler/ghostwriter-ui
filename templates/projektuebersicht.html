@@ -84,6 +84,12 @@
   - {{PENDING_TEXT}}       „1 Änderung“ bzw. „N Änderungen“
   - {{PENDING_PR}}         Nummer des Pull Requests
 
+  Offene Gesprächssicherungen (Branches ghostwriter/chat/* mit offenem Pull Request auf den Buch-Branch, GhostWriter #968);
+  fehlt CHATBACKUP_COUNT, entfällt der Hinweis. Reiner Hinweis, löst nichts aus:
+  - {{CHATBACKUP_COUNT}}   Anzahl der offenen Gesprächssicherungen
+  - {{CHATBACKUP_TEXT}}    „1 Gesprächssicherung noch nicht übernommen“ bzw. „N Gesprächssicherungen …“ (fertig formuliert)
+  - {{CHATBACKUP_URL}}     Link auf den Pull Request bzw. die Liste; leer = kein Link
+
   GhostWriter-Update (wie GitHubs Hinweis „This branch is N commits behind“,
   siehe docs/UPDATES.md); fehlt UPDATE_BEHIND, entfällt der Hinweis:
   - {{UPDATE_BEHIND}}      Anzahl Commits, die der Buch-Branch hinter dem Hauptrepository liegt
@@ -192,6 +198,7 @@
       <span style="flex:1;min-width:180px;font-size:14px">{{t:ui.not_yet_applied}} <span style="font-size:12px">{{t:ui.pull_request}}</span></span>
       <button type="button" class="gw-sq" id="gw-merge" data-p="{{t:ui.apply_changes}}" data-a="changes.merge.open" style="width:auto;height:36px;padding:0 14px;font-size:14px;gap:6px;color:var(--text-primary)"><i class="ti ti-git-merge" style="font-size:16px" aria-hidden="true"></i>{{t:ui.apply_changes}}</button>
     </div>
+    <div data-gw-if="CHATBACKUP_COUNT" style="display:flex;align-items:center;gap:var(--gap-sm);font-size:13px;color:var(--text-secondary)"><i class="ti ti-message-circle" aria-hidden="true"></i><span>{{CHATBACKUP_TEXT}}</span><a data-gw-if="CHATBACKUP_URL" href="{{CHATBACKUP_URL}}" target="_blank" rel="noopener" style="color:inherit" aria-label="{{CHATBACKUP_TEXT}}"><i class="ti ti-external-link" aria-hidden="true"></i></a></div>
     <div data-gw-if="CHRONOLOGY_TEXT" style="display:flex;align-items:center;gap:var(--gap-sm);font-size:13px;color:var(--text-secondary)"><i class="ti ti-timeline" aria-hidden="true"></i><span>{{CHRONOLOGY_TEXT}}</span></div>
     <div data-gw-if="IMPORT_TEXT" style="display:flex;align-items:center;gap:var(--gap-sm);padding:8px 12px;border:0.5px solid var(--border-strong);border-radius:var(--radius);font-size:13px;color:var(--text-secondary)"><i class="ti ti-file-import" aria-hidden="true"></i><span>{{IMPORT_TEXT}}</span></div>
     <div data-gw-if="CHECKS_RECENT_TEXT" style="display:flex;align-items:center;gap:var(--gap-sm);flex-wrap:wrap;font-size:13px;color:var(--text-secondary)"><i class="ti ti-list-check" aria-hidden="true"></i><span>{{t:ui.latest_checks}}: {{CHECKS_RECENT_TEXT}}</span></div>
