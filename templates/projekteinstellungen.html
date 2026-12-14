@@ -31,7 +31,7 @@
   - {{TOC_DEPTH}}           typesetting.toc_depth: 1 (Kapitel) | 2 (Kapitel und Abschnitte)
   - {{SOURCES_NOTES}}       sources.notes: footnotes (Vorgabe) | none
   - {{SOURCES_STYLE}}       sources.style: notes (Vorgabe) | numeric
-  - {{SOURCES_BIB_GROUP}}   sources.bibliography.group: book (Vorgabe) | chapter (nur Anzeige bis #1113)
+  - {{SOURCES_BIB_GROUP}}   sources.bibliography.group: book (Vorgabe) | chapter (#1113)
   - {{SOURCES_BIB_SCOPE}}   sources.bibliography.scope: cited (Vorgabe) | all
   - {{UPDATES_AUTO}}        updates.auto als true/false (fehlt = true)
   - {{CHANGES_AUTO_MERGE}}  changes.auto_merge als true/false (fehlt = false)
@@ -59,7 +59,7 @@
   Nachrichten: Klartextzeile plus Kurzform `gw:aktion schlüssel=wert` bzw. Block ```gw mit JSON, siehe BEFUELLUNG.md in GhostWriter.
   Aktionen: project.settings.update {fact_checking_default, typesetting: {page_size, font,
             font_size, title_page, imprint, toc, toc_depth}, sources: {notes, style,
-            bibliography: {scope}}, updates: {auto}, changes: {auto_merge},
+            bibliography: {scope, group}}, updates: {auto}, changes: {auto_merge},
             limits: {ai_budget_monthly, actions_minutes_monthly, actions_budget_monthly (nur mit ACTIONS_BUDGET_FIELD)}}, form.cancel,
             project.output.open, project.ai_disclosure.open
 
@@ -196,7 +196,7 @@
       <div class="gw-grid" style="margin-top:var(--gap-md)">
         <div>
           <label for="gw-sgroup">{{t:ui.bibliography_group}}</label>
-          <select id="gw-sgroup" disabled>
+          <select id="gw-sgroup">
             <option value="book">{{t:ui.bibliography_group_book}}</option>
             <option value="chapter">{{t:ui.bibliography_group_chapter}}</option>
           </select>
@@ -271,7 +271,7 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
   if(abOn)$('gw-abudget').value=/^\d+(\.\d+)?$/.test(ds.abudget||'')?ds.abudget:'';
   function num(id){var v=$(id).value.trim();return v===''?null:+v;}
   if(!$('gw-upd-hint').textContent.trim())$('gw-upd-hint').remove();
-  function data(){var d={fact_checking_default:$('gw-fc').value,typesetting:{page_size:$('gw-page').value,font:$('gw-font').value,font_size:+$('gw-size').value,title_page:$('gw-title').checked,imprint:$('gw-imprint').checked,toc:$('gw-toc').checked,toc_depth:+$('gw-depth').value},sources:{notes:$('gw-snotes').value,style:$('gw-sstyle').value,bibliography:{scope:$('gw-sscope').value}},updates:{auto:$('gw-upd').checked},changes:{auto_merge:$('gw-merge').checked},limits:{ai_budget_monthly:num('gw-budget'),actions_minutes_monthly:num('gw-minutes')}};if(abOn)d.limits.actions_budget_monthly=num('gw-abudget');return d;}
+  function data(){var d={fact_checking_default:$('gw-fc').value,typesetting:{page_size:$('gw-page').value,font:$('gw-font').value,font_size:+$('gw-size').value,title_page:$('gw-title').checked,imprint:$('gw-imprint').checked,toc:$('gw-toc').checked,toc_depth:+$('gw-depth').value},sources:{notes:$('gw-snotes').value,style:$('gw-sstyle').value,bibliography:{scope:$('gw-sscope').value,group:$('gw-sgroup').value}},updates:{auto:$('gw-upd').checked},changes:{auto_merge:$('gw-merge').checked},limits:{ai_budget_monthly:num('gw-budget'),actions_minutes_monthly:num('gw-minutes')}};if(abOn)d.limits.actions_budget_monthly=num('gw-abudget');return d;}
   var start=JSON.stringify(data()),done=false;
   function refresh(){$('gw-depth').disabled=done||!$('gw-toc').checked;$('gw-save').disabled=done||JSON.stringify(data())===start;}
   f.addEventListener('change',refresh);f.addEventListener('input',refresh);
