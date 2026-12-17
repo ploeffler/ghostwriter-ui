@@ -36,13 +36,13 @@ context.GW=GW;
 const input={LANGUAGE:'en',HEAD_SHA:'a'.repeat(40),PROJECT_TITLE:'Beschreibung {{t:ui.description}} <img>',PROJECT_AUTHOR:'Autor',PROJECT_TITLE_SHORT:'Titel',CHAPTERS:[{CHAPTER_ID:'ch-1',CHAPTER_TITLE:'Kapitel',CHAPTER_STATUS:'approved',CHAPTER_NUMBER:1}]};
 const before=JSON.stringify(input);
 const english=GW.renderHtml('projektuebersicht',input);
-assert.match(english,/Edit project details/);
+assert.match(english,/Edit book details/);
 assert.match(english,/Add a new chapter/);
 assert.match(english,/finalized/);  // Status approved heißt sichtbar „finalized“ (#292)
 assert.match(english,/Beschreibung \{\{t:ui.description\}\} &lt;img&gt;/);
 assert.equal(JSON.stringify(input),before);
 const german=GW.renderHtml('projektuebersicht',input,'de');
-assert.match(german,/Projektdaten bearbeiten/);
+assert.match(german,/Buchdaten bearbeiten/);
 assert.match(german,/abgeschlossen/);
 assert.equal(GW.renderHtml('projektuebersicht',input,'fr'),german);
 assert.equal(GW.renderHtml('projektuebersicht',input,'en-US'),english);
