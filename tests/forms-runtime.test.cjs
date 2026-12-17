@@ -35,7 +35,7 @@ for(const [name,action] of [['kapitel-anlegen','chapter.create'],['kapitel-bearb
   }
   if(action==='chapter.create')assert.equal(data.position,1);
   if(action==='chapter.update')assert.equal(data.chapter_id,'ch-stable');
-  assert(!/Projektdaten speichern|Neues Kapitel anlegen|Neuer Abschnitt in Kapitel/.test(m.sent[0]));
+  assert(!/Buchdaten speichern|Neues Kapitel anlegen|Neuer Abschnitt in Kapitel/.test(m.sent[0]));
   const invalid=mount(name);
   invalid.node('gw-save').handlers.click();
   assert.equal(invalid.sent.length,0);
