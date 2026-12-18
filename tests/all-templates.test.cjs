@@ -102,12 +102,17 @@ console.log('All 30 migrated script contracts preserve the original action logic
     assert(!html.includes('<i>geduldig</i>') && !html.includes('Opi <b>'));
     assert(html.includes('data-phase="insights"') && html.includes('class="ins"') && !/\{\{t:/.test(html));
     assert(!/class="on"[^>]*\schecked/.test(html),'Erkenntnisse sind nie vorangehakt');
+    assert(!/id="gw-tk-save"[^>]*\schecked/.test(html)&&!/id="gw-tk-take"[^>]*\schecked/.test(html),'Schalter nie vorangehakt');
+    assert(lang==='de'?html.includes('Gespräch sichern')&&html.includes('Erkenntnisse übernehmen'):html.includes('Save conversation')&&html.includes('Apply insights'));
     assert(lang==='de'?html.includes('Erkenntnisse aus dem Gespräch'):html.includes('Insights from the conversation'));
   }
   const tmpl=fs.readFileSync(path.join(root,'templates','figurengespraech.html'),'utf8');
   for(const action of ['character.talk.start','character.talk.end','character.talk.until','character.talk.switch','character.talk.apply','form.cancel'])assert(tmpl.includes("'"+action+"'"),action);
-  // Übernehmen nur nach eigener Bestätigung (zweiter Klick), nie vorangehakt
-  assert(tmpl.includes('armed')&&tmpl.includes('ui.talk_apply_confirm'));
+  // Ausbeute (#1508): zwei unabhängige Schalter, je Erkenntnis eine Checkbox, erst „Ausführen“ schreibt
+  for(const id of ['gw-tk-save','gw-tk-take','gw-tk-apply'])assert(tmpl.includes('id="'+id+'"'),id);
+  assert(tmpl.includes("'character.talk.save'"),'Gespräch sichern über character.talk.save');
+  assert(tmpl.includes('(take&&take.checked)?choices():[]'),'Erkenntnisse nur mit Schalter übernehmen');
+  assert(tmpl.includes('ui.talk_finish_none'),'ohne Haken wird nichts gesichert und nichts übernommen');
   // Fundstück (#1508): Inhalt maskiert, vier Entscheidungen, Anekdote über anecdote.capture, Schalter ohne Vorauswahl
   for(const lang of ['de','en']){
     const fund=GW.renderHtml('figurengespraech',{LANGUAGE:lang,TALK_PHASE:'fund',TALK_FIGURE_ID:'char-opi',TALK_FIGURE_NAME:'Opi',TALK_FUND_KIND:'anekdote',
