@@ -108,6 +108,19 @@ console.log('All 30 migrated script contracts preserve the original action logic
   for(const action of ['character.talk.start','character.talk.end','character.talk.until','character.talk.switch','character.talk.apply','form.cancel'])assert(tmpl.includes("'"+action+"'"),action);
   // Übernehmen nur nach eigener Bestätigung (zweiter Klick), nie vorangehakt
   assert(tmpl.includes('armed')&&tmpl.includes('ui.talk_apply_confirm'));
+  // Fundstück (#1508): Inhalt maskiert, vier Entscheidungen, Anekdote über anecdote.capture, Schalter ohne Vorauswahl
+  for(const lang of ['de','en']){
+    const fund=GW.renderHtml('figurengespraech',{LANGUAGE:lang,TALK_PHASE:'fund',TALK_FIGURE_ID:'char-opi',TALK_FIGURE_NAME:'Opi',TALK_FUND_KIND:'anekdote',
+      FUND_KIND_TEXT:'Anekdote',FUND_TARGET_TEXT:'anekdoten/',FUND_SOURCE:'Gespräch mit Opi, 17.12.2026',FUND_TEXT:'<i>Streit am Zaun</i>'},lang);
+    assert(fund.includes('data-phase="fund"'),'Phase fund');
+    assert(!fund.includes('<i>Streit am Zaun</i>')&&fund.includes('&lt;i&gt;Streit am Zaun&lt;/i&gt;'),'Inhalt maskiert');
+    assert(fund.includes('id="gw-tk-fund-apply"')&&fund.includes('id="gw-tk-fund-keep"')&&fund.includes('id="gw-tk-fund-later"')&&fund.includes('id="gw-tk-fund-discard"'));
+    assert(!/id="gw-tk-eval-on"[^>]*checked/.test(fund),'Auswerten nie vorangehakt');
+    assert(lang==='de'?fund.includes('Gespräch für das Buch auswerten'):fund.includes('Evaluate this conversation for the book'));
+    assert(!/\{\{t:/.test(fund));
+  }
+  for(const action of ['character.talk.capture','anecdote.capture','character.talk.evaluate'])assert(tmpl.includes("'"+action+"'"),action);
+  assert(tmpl.includes("ds.kind==='anekdote'?'anecdote.capture':'character.talk.capture'"),'Anekdote über anecdote.capture');
 }
 // Scheiben der Projektübersicht (GhostWriter #674): Rahmen und Kopf nur in der Kopf-Scheibe
 {

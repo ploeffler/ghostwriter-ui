@@ -1243,5 +1243,19 @@
   "ui.bibliography_scope": "Umfang",
   "ui.bibliography_scope_cited": "Nur zitierte Werke",
   "ui.bibliography_scope_all": "Alle Quellen",
-  "ui.bibliography_scope_hint": "Zitierte Werke: nur Werke mit Zitat im Buch; alle Quellen: alle Einträge des Quellenverzeichnisses."
+  "ui.bibliography_scope_hint": "Zitierte Werke: nur Werke mit Zitat im Buch; alle Quellen: alle Einträge des Quellenverzeichnisses.",
+  "ui.talk_eval": "Gespräch für das Buch auswerten",
+  "ui.talk_eval_on_message": "Werte dieses Gespräch für das Buch aus; schlage Fundstücke vor, schreibe nichts ohne Bestätigung.",
+  "ui.talk_eval_off_message": "Keine Auswertung mehr; nur Rollenspiel.",
+  "ui.talk_fund_hint": "Fundstück aus dem Gespräch: prüfe den Inhalt und wähle. Geschrieben wird erst mit deinem Klick.",
+  "ui.talk_fund_text": "Inhalt",
+  "ui.talk_fund_source": "Quelle:",
+  "ui.talk_fund_apply": "Übernehmen",
+  "ui.talk_fund_keep": "Nur im Gespräch lassen",
+  "ui.talk_fund_later": "Später",
+  "ui.talk_fund_discard": "Verwerfen",
+  "ui.talk_fund_message_apply": "Fundstück übernehmen",
+  "ui.talk_fund_message_keep": "Nur im Gespräch lassen",
+  "ui.talk_fund_message_later": "Später",
+  "ui.talk_fund_message_discard": "Fundstück verwerfen"
 }

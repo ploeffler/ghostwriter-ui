@@ -1243,5 +1243,19 @@
   "ui.bibliography_scope": "Scope",
   "ui.bibliography_scope_cited": "Only cited works",
   "ui.bibliography_scope_all": "All sources",
-  "ui.bibliography_scope_hint": "Cited works: only works cited in the book; all sources: every entry in the source list."
+  "ui.bibliography_scope_hint": "Cited works: only works cited in the book; all sources: every entry in the source list.",
+  "ui.talk_eval": "Evaluate this conversation for the book",
+  "ui.talk_eval_on_message": "Evaluate this conversation for the book; suggest findings, write nothing without confirmation.",
+  "ui.talk_eval_off_message": "No more evaluation; role-play only.",
+  "ui.talk_fund_hint": "Finding from the conversation: check the content and choose. Nothing is written until you click.",
+  "ui.talk_fund_text": "Content",
+  "ui.talk_fund_source": "Source:",
+  "ui.talk_fund_apply": "Apply",
+  "ui.talk_fund_keep": "Keep in conversation only",
+  "ui.talk_fund_later": "Later",
+  "ui.talk_fund_discard": "Discard",
+  "ui.talk_fund_message_apply": "Apply finding",
+  "ui.talk_fund_message_keep": "Keep in conversation only",
+  "ui.talk_fund_message_later": "Later",
+  "ui.talk_fund_message_discard": "Discard finding"
 }

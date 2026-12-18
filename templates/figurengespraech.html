@@ -7,6 +7,11 @@
   - active:   Knöpfe „Gespräch beenden“, „Stelle ändern“, „Figur wechseln“ (eine Nachricht je Klick)
   - insights: Karte „Erkenntnisse“ nach dem Gespräch: Vorschläge des Assistenten einzeln ankreuzen, eigene Bestätigung,
               nichts vorangehakt und nichts automatisch
+  - fund:     Fundstück aus dem Gespräch (Anekdote, Eigenschaft, Chronologie, Widerspruch, Recherche): Inhalt prüfen,
+              „Übernehmen“ · „Nur im Gespräch lassen“ · „Später“ · „Verwerfen“; geschrieben wird erst nach dem Klick (#1508)
+
+  In der Phase active steht zusätzlich die Checkbox „Gespräch für das Buch auswerten“ (Vorgabe: aus). Sie ist die
+  Erlaubnis für Fundstück-Formulare, nicht die Auswahl; jeder Wechsel sendet genau eine Nachricht.
 
   Platzhalter (Text wird von gw.js HTML-maskiert):
   - {{TALK_PHASE}}          start | active | insights
@@ -14,6 +19,10 @@
   - {{TALK_PORTRAIT}}       Adresse des Profilbilds (freigegebenes Referenzbild, #417); leer = Anfangsbuchstabe
   - {{TALK_UNTIL}}, {{TALK_UNTIL_TEXT}}   Stelle als Eingabe für „bis“ (z. B. 2.3, Kapitel 5; leer = ganzes Buch) und als Text
   - {{TALK_KNOWLEDGE_TEXT}} woher der Wissensstand kommt, z. B. „7 Ereignisse, 5 belegt, 2 angenähert“; leer = keine Angabe
+  - {{TALK_EVAL}}           1 = „Gespräch für das Buch auswerten“ ist an (active)
+  - {{FUND_KIND}}           anekdote | eigenschaft | chronologie | widerspruch | recherche (fund)
+  - {{FUND_KIND_TEXT}}, {{FUND_TARGET}}, {{FUND_TARGET_TEXT}}, {{FUND_SOURCE}}   Art, Ziel und Quelle des Fundstücks (fund)
+  - {{FUND_TEXT}}           Inhalt des Fundstücks, im Formular änderbar (fund)
   Wiederholung zwischen {{#FIGURES}} und {{/FIGURES}} (Auswahl der Figur): {{F_ID}}, {{F_NAME}}, {{F_PORTRAIT}}
   Wiederholung zwischen {{#PLACES}} und {{/PLACES}} (Auswahl der Stelle): {{P_VALUE}} (leer = ganzes Buch), {{P_LABEL}}
   Wiederholung zwischen {{#INSIGHTS}} und {{/INSIGHTS}} (insights): {{I_IDX}}, {{I_FIELD}} (Profilfeld: traits, voice, short, appearance,
@@ -26,6 +35,10 @@
   - character.talk.switch   figure, until   → neues Gespräch mit anderer Figur
   - character.talk.apply    figure, choices [{index, field, text}] der angekreuzten Erkenntnisse; erst nach Bestätigung auf der Karte;
                             der Assistent übernimmt mit character.update nur diese Felder
+  - character.talk.capture  figure, kind, target, text, decision (apply|keep|later|discard)   Fundstück aus dem Gespräch (#1508);
+                            apply schreibt über die bestehende Aktion, alle anderen Entscheidungen schreiben nichts
+  - anecdote.capture        figure, kind, target, text, decision   wie character.talk.capture für Anekdoten (anekdoten.py add)
+  - character.talk.evaluate evaluate (true|false)   Schalter „Gespräch für das Buch auswerten“; genau eine Nachricht je Wechsel
   - form.cancel (form: character.talk.apply)
 
   Voraussetzungen der Darstellungsumgebung: CSS-Variablen des Hosts, Tabler-Icons (ti-*) und sendPrompt(text).
@@ -63,6 +76,24 @@
     </div>
 
     <div id="gw-tk-hint" class="meta" style="line-height:1.5">{{t:ui.talk_active_hint}}</div>
+
+    <label class="row" id="gw-tk-eval" style="font-size:13px"><input type="checkbox" id="gw-tk-eval-on"> {{t:ui.talk_eval}}</label>
+
+    <div id="gw-tk-fund" style="display:flex;flex-direction:column;gap:6px">
+      <div class="meta" style="line-height:1.5">{{t:ui.talk_fund_hint}}</div>
+      <div class="ins" style="display:block">
+        <div class="meta"><span id="gw-tk-fund-kind">{{FUND_KIND_TEXT}}</span> · <span id="gw-tk-fund-target">{{FUND_TARGET_TEXT}}</span></div>
+        <label class="meta" for="gw-tk-fund-text">{{t:ui.talk_fund_text}}</label>
+        <textarea id="gw-tk-fund-text" rows="3" style="width:100%;font:inherit;font-size:14px;padding:6px 8px;border:0.5px solid var(--border-strong);border-radius:8px;background:var(--surface-1);color:var(--text-primary)">{{FUND_TEXT}}</textarea>
+        <div class="meta" id="gw-tk-fund-source">{{t:ui.talk_fund_source}} {{FUND_SOURCE}}</div>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="gw-btn" id="gw-tk-fund-discard">{{t:ui.talk_fund_discard}}</button>
+        <button type="button" class="gw-btn" id="gw-tk-fund-later">{{t:ui.talk_fund_later}}</button>
+        <button type="button" class="gw-btn" id="gw-tk-fund-keep">{{t:ui.talk_fund_keep}}</button>
+        <button type="button" class="gw-btn pri" id="gw-tk-fund-apply">{{t:ui.talk_fund_apply}}</button>
+      </div>
+    </div>
 
     <div id="gw-tk-ins" style="display:flex;flex-direction:column;gap:6px">
       <div class="meta" style="line-height:1.5">{{t:ui.talk_insights_hint}}</div>
@@ -105,6 +136,8 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
   show('gw-tk-pick',phase==='start'||phase==='active');
   show('gw-tk-hint',phase==='active');
   show('gw-tk-ins',phase==='insights');
+  show('gw-tk-eval',phase==='active');
+  show('gw-tk-fund',phase==='fund');
   ['gw-tk-start'].forEach(function(id){show(id,phase==='start');});
   ['gw-tk-end','gw-tk-place','gw-tk-switch'].forEach(function(id){show(id,phase==='active');});
   ['gw-tk-apply','gw-tk-discard'].forEach(function(id){show(id,phase==='insights');});
@@ -134,5 +167,31 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
     lock();gwSend(tr("ui.talk_message_apply",{n:ch.length,name:ds.name}),'character.talk.apply',{figure:ds.figure||ds.name,choices:ch});});
   $('gw-tk-discard').addEventListener('click',function(){lock();gwSend(tr("ui.talk_message_discard"),'form.cancel',{form:'character.talk.apply'});});
   if(phase==='insights')refresh();
+  // Gespräch für das Buch auswerten (#1508): Erlaubnis, keine Auswahl; genau eine Nachricht je Wechsel.
+  var evalOn=$('gw-tk-eval-on');
+  if(evalOn){
+    evalOn.checked=ds.eval==='1';
+    evalOn.addEventListener('change',function(){
+      gwSend(evalOn.checked?tr("ui.talk_eval_on_message"):tr("ui.talk_eval_off_message"),'character.talk.evaluate',{evaluate:evalOn.checked});
+    });
+  }
+  // Fundstück (#1508): Inhalt prüfen und entscheiden; geschrieben wird erst nach dem Klick.
+  if(phase==='fund'){
+    var fundText=$('gw-tk-fund-text');
+    function fundMessage(d){
+      if(d==='apply')return tr("ui.talk_fund_message_apply");
+      if(d==='keep')return tr("ui.talk_fund_message_keep");
+      if(d==='later')return tr("ui.talk_fund_message_later");
+      return tr("ui.talk_fund_message_discard");
+    }
+    function capture(decision){
+      var text=fundText?fundText.value.trim():'';
+      lock();
+      gwSend(fundMessage(decision),ds.kind==='anekdote'?'anecdote.capture':'character.talk.capture',
+        {figure:ds.figure||ds.name,kind:ds.kind||'',target:ds.target||'',text:text,decision:decision});
+    }
+    $('gw-tk-fund-apply').addEventListener('click',function(){capture('apply');});
+    ['keep','later','discard'].forEach(function(d){$('gw-tk-fund-'+d).addEventListener('click',function(){capture(d);});});
+  }
 })();
 </script>
