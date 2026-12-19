@@ -1,0 +1,62 @@
+name: Merge-Wächter
+
+# Übernimmt grüne, ausdrücklich freigegebene PRs in ghostwriter-ui (#1593).
+# Der Wächter selbst liegt im Hauptrepository (scripts/merge_watch.py) und wird
+# hier nur aufgerufen; es gibt nur eine Fassung. Keine Freigabe, kein Tag, kein
+# Release; Entwürfe und release/* werden nie angefasst.
+on:
+  workflow_run:
+    workflows: ['Sprachressourcen und Laufzeit prüfen']
+    types: [completed]
+  # pull_request_target endet in diesem Repository mit startup_failure; Label-
+  # Ereignisse kommen stattdessen über `issues` (Pull Requests sind Issues).
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Nur prüfen, nichts mergen'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: merge-watch
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    # Läuft aus dem Standardbranch, nie aus dem Code eines Pull Requests.
+    if: >
+      github.repository == 'ploeffler/ghostwriter-ui' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wächter aus dem Hauptrepository holen
+        uses: actions/checkout@v4
+        with:
+          repository: ploeffler/GhostWriter
+          ref: main
+          path: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Wächter laufen lassen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTO_MERGE_BIS: ${{ vars.AUTO_MERGE_BIS }}
+        run: |
+          set -eu
+          # `validate` ist der Job aus test.yml („Sprachressourcen und Laufzeit prüfen“).
+          args="--repo $GITHUB_REPOSITORY --checks validate"
+          if [ -n "${AUTO_MERGE_BIS:-}" ]; then
+            args="$args --bis $AUTO_MERGE_BIS"
+          else
+            echo "::warning::AUTO_MERGE_BIS ist nicht gesetzt; es gilt der Rückfall in scripts/merge_watch.py."
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then args="$args --dry-run"; fi
+          python3 main/scripts/merge_watch.py $args
