@@ -58,6 +58,12 @@ Die Vorlagen in `templates/` sind die Quelle; `dist/gw.js` wird daraus gebaut un
 python3 build.py
 ```
 
+## Merge-Wächter (#1593)
+
+Grüne, ausdrücklich freigegebene PRs übernimmt der Merge-Wächter aus dem Hauptrepository: `.github/workflows/merge-watch.yml` ruft `scripts/merge_watch.py` von [GhostWriter](https://github.com/ploeffler/GhostWriter) auf (`--repo ploeffler/ghostwriter-ui --check validate`); es gibt nur eine Fassung des Wächters. Auslöser sind die abgeschlossene Prüfung „Sprachressourcen und Laufzeit prüfen“, Label-Ereignisse und der Handstart (Eingabe `dry_run`).
+
+Gemergt wird nur mit dem Label `merge-bereit`, gegen `main`, mit grünem `validate` am aktuellen Kopf und ohne offenen Änderungswunsch; je Lauf höchstens ein Merge. Danach räumt er die `in-arbeit:*`-Labels ab und stößt die Prüfung auf `main` an (`test.yml`), weil ein Merge mit `GITHUB_TOKEN` keinen Push-Lauf auslöst; ein Queue-Issue wie im Hauptrepository gibt es hier nicht (`--queue-issue 0`). Die Grenze der Dauerfreigabe kommt aus der Repository-Variable `AUTO_MERGE_BIS` dieses Repositorys, sonst aus der des Hauptrepositorys, sonst aus dem Rückfall im Skript; der Lauf nennt Grenze und Quelle. Freigaben ersetzt er nicht, Tags und Releases legt er nie an.
+
 ## Version
 
 Die Version steht in `VERSION` und folgt der Version von [GhostWriter](https://github.com/ploeffler/GhostWriter) (#837); es gibt keine eigene Nummernfolge mehr (bis 0.82.0 zählte die UI selbst).
@@ -66,7 +72,7 @@ Die Version steht in `VERSION` und folgt der Version von [GhostWriter](https://g
 - **Dazwischen** trägt jede Änderung an Vorlagen, Sprachdateien oder `dist/` die nächste Vorabnummer: `1.8.0-dev.1`, `1.8.0-dev.2` usw. Ein Release-Kandidat behält `-dev.N`. Die Pull-Request-Prüfung warnt, wenn der Zähler nicht erhöht wurde.
 - **Format:** `X.Y.Z` oder `X.Y.Z-dev.N`. `build.py` bricht bei einer anderen Form ab, der Bau auf GitHub damit auch.
 - **Bindung:** GhostWriter hängt an einem festen Commit (`templates/ui/ghostwriter-ui.yml`); die Nummer dient der Lesbarkeit. Die Version dort muss zu `VERSION` am eingetragenen Commit passen.
-- **Tag:** Nach dem Release setzt der Eigentümer das Tag am eingetragenen Commit, mit demselben Namen wie im Hauptrepository (`v1.8` für 1.8.0, `v1.8.1` für einen Patch-Stand). Es wird nicht automatisch gesetzt.
+- **Tag:** `.github/workflows/tag.yml` („Tag setzen“) setzt den Tag mit demselben Namen wie im Hauptrepository (`v1.8` für 1.8.0, `v1.8.1` für einen Patch-Stand) am Commit von `main`, dessen `VERSION` eine Release-Nummer trägt; ein vorhandener Tag bleibt unverändert. Der Ablauf startet bei einer Änderung von `VERSION` auf `main` und von Hand. **Reihenfolge: erst Trockenlauf, dann echter Lauf.** Der Trockenlauf startet „Tag setzen“ von Hand auf einem Commit, dessen `VERSION` noch `-dev` trägt; er meldet „keine Release-Nummer“ und legt nichts an. Der echte Lauf folgt nach dem Merge des Versions-PR (oder von Hand mit dem Release-Commit). Der Tag gehört zur Release-Reihenfolge im Hauptrepository (`docs/DOKUMENTATION-PFLEGE.md`, „Fester Bestandteil jeder Programmveröffentlichung“).
 
 ---
 

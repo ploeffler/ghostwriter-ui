@@ -1,5 +1,9 @@
 name: Sprachressourcen und Laufzeit prüfen
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  # Von Hand und vom Merge-Wächter nach einem Merge (#1519, #1593).
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
