@@ -60,9 +60,9 @@ python3 build.py
 
 ## Merge-Wächter (#1593)
 
-Grüne, ausdrücklich freigegebene PRs übernimmt der Merge-Wächter aus dem Hauptrepository: `.github/workflows/merge-watch.yml` ruft `scripts/merge_watch.py` von [GhostWriter](https://github.com/ploeffler/GhostWriter) auf (`--repo ploeffler/ghostwriter-ui --checks validate`); es gibt nur eine Fassung des Wächters. Auslöser sind die abgeschlossene Prüfung „Sprachressourcen und Laufzeit prüfen“, Label-Ereignisse und der Handstart (Eingabe `dry_run`).
+Grüne, ausdrücklich freigegebene PRs übernimmt der Merge-Wächter aus dem Hauptrepository: `.github/workflows/merge-watch.yml` ruft `scripts/merge_watch.py` von [GhostWriter](https://github.com/ploeffler/GhostWriter) auf (`--repo ploeffler/ghostwriter-ui --check validate`); es gibt nur eine Fassung des Wächters. Auslöser sind die abgeschlossene Prüfung „Sprachressourcen und Laufzeit prüfen“, Label-Ereignisse und der Handstart (Eingabe `dry_run`).
 
-Gemergt wird nur mit dem Label `merge-bereit`, gegen `main`, mit grünem `validate` am aktuellen Kopf und ohne offenen Änderungswunsch; je Lauf höchstens ein Merge. Danach räumt er die `in-arbeit:*`-Labels ab und schreibt eine Zeile in den PR – ein Queue-Issue wie im Hauptrepository gibt es hier nicht. Die Grenze `AUTO_MERGE_BIS` kommt aus der Repository-Variable (Settings → Variables, Typ „Variable“); fehlt sie, gilt der Rückfall im Skript und der Lauf warnt. Freigaben ersetzt er nicht, Tags und Releases legt er nie an.
+Gemergt wird nur mit dem Label `merge-bereit`, gegen `main`, mit grünem `validate` am aktuellen Kopf und ohne offenen Änderungswunsch; je Lauf höchstens ein Merge. Danach räumt er die `in-arbeit:*`-Labels ab und stößt die Prüfung auf `main` an (`test.yml`), weil ein Merge mit `GITHUB_TOKEN` keinen Push-Lauf auslöst; ein Queue-Issue wie im Hauptrepository gibt es hier nicht (`--queue-issue 0`). Die Grenze der Dauerfreigabe kommt aus der Repository-Variable `AUTO_MERGE_BIS` dieses Repositorys, sonst aus der des Hauptrepositorys, sonst aus dem Rückfall im Skript; der Lauf nennt Grenze und Quelle. Freigaben ersetzt er nicht, Tags und Releases legt er nie an.
 
 ## Version
 

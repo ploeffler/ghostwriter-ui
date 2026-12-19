@@ -1,6 +1,6 @@
 name: Merge-Wächter
 
-# Übernimmt grüne, ausdrücklich freigegebene PRs in ghostwriter-ui (#1593).
+# Übernimmt grüne, ausdrücklich freigegebene PRs in ghostwriter-ui (#1593, Q423).
 # Der Wächter selbst liegt im Hauptrepository (scripts/merge_watch.py) und wird
 # hier nur aufgerufen; es gibt nur eine Fassung. Keine Freigabe, kein Tag, kein
 # Release; Entwürfe und release/* werden nie angefasst.
@@ -23,6 +23,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: write
 
 concurrency:
   group: merge-watch
@@ -48,15 +49,11 @@ jobs:
       - name: Wächter laufen lassen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AUTO_MERGE_BIS: ${{ vars.AUTO_MERGE_BIS }}
         run: |
           set -eu
-          # `validate` ist der Job aus test.yml („Sprachressourcen und Laufzeit prüfen“).
-          args="--repo $GITHUB_REPOSITORY --checks validate"
-          if [ -n "${AUTO_MERGE_BIS:-}" ]; then
-            args="$args --bis $AUTO_MERGE_BIS"
-          else
-            echo "::warning::AUTO_MERGE_BIS ist nicht gesetzt; es gilt der Rückfall in scripts/merge_watch.py."
-          fi
+          # `validate` ist der Job aus test.yml; `library` gibt es hier nicht.
+          # Ein Queue-Issue wie im Hauptrepository gibt es nicht; die Prüfung auf
+          # `main` wird angestoßen, weil ein Merge mit GITHUB_TOKEN keinen Push-Lauf auslöst.
+          args="--repo $GITHUB_REPOSITORY --check validate --optional-check '' --queue-issue 0 --validate-workflow test.yml"
           if [ "${{ inputs.dry_run }}" = "true" ]; then args="$args --dry-run"; fi
           python3 main/scripts/merge_watch.py $args
