@@ -113,6 +113,31 @@ class UebersichtSymbole(unittest.TestCase):
             self.assertNotIn('v0.5', d['ui.unavailable_in_v0_5'] + d['ui.after_v0_5'])
 
 
+class UebersichtTitel(unittest.TestCase):
+    """GhostWriter #1573: Der Buchtitel der Projektübersicht ist etwa 50 % größer als die früheren 20 px
+    und kommt aus der Schriftskala (--font-NN), damit Skins und Informationsdichte mitziehen."""
+
+    def titelstil(self):
+        import re
+        text = (ROOT / 'templates' / 'projektuebersicht.html').read_text(encoding='utf-8')
+        stellen = re.findall(r'<div style="([^"]*)">\{\{PROJECT_TITLE\}\}</div>', text)
+        self.assertEqual(len(stellen), 1, 'genau eine Titelzeile mit {{PROJECT_TITLE}} erwarten')
+        return stellen[0]
+
+    def test_titel_aus_der_schriftskala(self):
+        import re
+        style = self.titelstil()
+        m = re.search(r'font-size:var\(--font-(\d+),(\d+)px\)', style)
+        self.assertIsNotNone(m, 'Titel braucht eine Schriftgröße aus der Skala: font-size:var(--font-NN,NNpx)')
+        stufe, ersatz = int(m.group(1)), int(m.group(2))
+        self.assertEqual(stufe, ersatz, 'Ersatzgröße der Skalenstufe muss zur Stufe passen')
+        self.assertGreaterEqual(stufe, 30, 'Titel war 20 px; etwa 50 % größer heißt mindestens 30 px')
+        self.assertNotRegex(style, r'font-size:\s*\d+px', 'keine feste Schriftgröße am Titel')
+
+    def test_lange_titel_brechen_um(self):
+        self.assertIn('overflow-wrap:anywhere', self.titelstil(), 'lange Titel müssen umbrechen')
+
+
 class VersionTest(unittest.TestCase):
     """GhostWriter #837: die UI trägt die Version von GhostWriter (X.Y.Z, dazwischen -dev.N)."""
 
