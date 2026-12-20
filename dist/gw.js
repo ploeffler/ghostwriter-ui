@@ -476,7 +476,7 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
   document.getElementById('gw-newbook').addEventListener('click',function(){gwSend(tr("ui.create_a_new_book"),'library.book.create.open',{});});
 })();
 // Scheiben (GhostWriter #674, ab 0.78.0): SLICE = kopf | buch | ende. Kopf behält den Rahmen, Buch- und Endscheiben verlieren Kopf und Rahmen.
-(function(){var fr=document.getElementById('gw-regal');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;
+(function(){var fr=document.getElementById('gw-regal');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;if(/\{\{/.test(sl))sl='';if(!sl)return;
   if(sl!=='kopf'){fr.style.cssText='display:flex;flex-direction:column;gap:var(--gap-md)';fr.parentNode.style.padding='0';fr.querySelectorAll('[data-gw-head]').forEach(function(e){e.remove();});}
   else fr.parentNode.style.paddingBottom='0';
 })();
@@ -1026,7 +1026,7 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
   wrap.querySelectorAll('.gw-sq[data-p]').forEach(function(b){b.addEventListener('click',function(){gwSend(b.dataset.p,b.dataset.a,b.dataset.args?JSON.parse(b.dataset.args):{});});});
 })();
 // Scheiben (GhostWriter #674, ab 0.78.0): SLICE = kopf | abschnitt | abschnitt-weiter | ende.
-(function(){var fr=document.getElementById('gw-kapitel');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;
+(function(){var fr=document.getElementById('gw-kapitel');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;if(/\{\{/.test(sl))sl='';if(!sl)return;
   if(sl!=='kopf'){fr.style.cssText='display:flex;flex-direction:column;gap:var(--gap-md)';fr.parentNode.style.padding='0';fr.querySelectorAll('[data-gw-head]').forEach(function(e){e.remove();});}
   else{fr.parentNode.style.paddingBottom='0';fr.querySelectorAll('[data-gw-sections],[data-gw-tail]').forEach(function(e){e.remove();});}
   if(sl==='abschnitt'||sl==='abschnitt-weiter'||sl==='ende'){fr.querySelectorAll('[data-gw-tail]').forEach(function(e){if(sl!=='ende')e.remove();});}
@@ -1341,7 +1341,7 @@ document.querySelectorAll('.gw-mt[data-id]').forEach(function(r){r.addEventListe
 document.querySelectorAll('.gw-ed[data-id]').forEach(function(b){b.addEventListener('click',function(){gwSend(tr("ui.edit_chapter_number",{number:b.dataset.number}),'chapter.edit.open',{chapter_id:b.dataset.id});});});
 // Scheiben (GhostWriter #674, ab 0.75.0): SLICE = kopf | kapitel | kapitel-weiter | ende. Eine Scheibe ist ein eigenes kleines Widget ohne äußeren Rahmen,
 // damit mehrere nacheinander ausgegebene Scheiben wie eine Spalte wirken. Kopf behält den Rahmen; Kapitel und Ende verlieren Kopf und Rahmen.
-(function(){var fr=document.getElementById('gw-frame');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;
+(function(){var fr=document.getElementById('gw-frame');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;if(/\{\{/.test(sl))sl='';if(!sl)return;
   if(sl!=='kopf'){fr.style.cssText='display:flex;flex-direction:column;gap:var(--gap-md)';fr.parentNode.style.padding='0';
     fr.querySelectorAll('[data-gw-head]').forEach(function(e){e.remove();});
 

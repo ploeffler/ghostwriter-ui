@@ -189,7 +189,7 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
   wrap.querySelectorAll('.gw-sq[data-p]').forEach(function(b){b.addEventListener('click',function(){gwSend(b.dataset.p,b.dataset.a,b.dataset.args?JSON.parse(b.dataset.args):{});});});
 })();
 // Scheiben (GhostWriter #674, ab 0.78.0): SLICE = kopf | abschnitt | abschnitt-weiter | ende.
-(function(){var fr=document.getElementById('gw-kapitel');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;
+(function(){var fr=document.getElementById('gw-kapitel');if(!fr||!fr.dataset||!fr.dataset.slice)return;var sl=fr.dataset.slice;if(/\{\{/.test(sl))sl='';if(!sl)return;
   if(sl!=='kopf'){fr.style.cssText='display:flex;flex-direction:column;gap:var(--gap-md)';fr.parentNode.style.padding='0';fr.querySelectorAll('[data-gw-head]').forEach(function(e){e.remove();});}
   else{fr.parentNode.style.paddingBottom='0';fr.querySelectorAll('[data-gw-sections],[data-gw-tail]').forEach(function(e){e.remove();});}
   if(sl==='abschnitt'||sl==='abschnitt-weiter'||sl==='ende'){fr.querySelectorAll('[data-gw-tail]').forEach(function(e){if(sl!=='ende')e.remove();});}
