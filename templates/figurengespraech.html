@@ -21,6 +21,11 @@
   - {{TALK_UNTIL}}, {{TALK_UNTIL_TEXT}}   Stelle als Eingabe für „bis“ (z. B. 2.3, Kapitel 5; leer = ganzes Buch) und als Text
   - {{TALK_KNOWLEDGE_TEXT}} woher der Wissensstand kommt, z. B. „7 Ereignisse, 5 belegt, 2 angenähert“; leer = keine Angabe
   - {{TALK_EVAL}}           1 = „Gespräch für das Buch auswerten“ ist an (active)
+  - {{SK_ENABLED}}          1 = Serienwissen der Figur vorhanden, zeigt „Wissen einschränken“ (start, #1624)
+  - {{SK_VOLUME_LIST}}      angekreuzte Bände als Liste „1,2“ (start)
+  - {{SK_BLOCKED}}          gesperrte Abschnitte oder Stichwörter, mit Komma getrennt (start)
+  - {{SK_SAVED}}            1 = Einschränkung gerade gespeichert (start)
+  Wiederholung zwischen {{#SK_VOLUMES}} und {{/SK_VOLUMES}} (start): {{SKV_N}} (Bandnummer), {{SKV_LABEL}}
   - {{FUND_KIND}}           anekdote | eigenschaft | chronologie | widerspruch | recherche (fund)
   - {{FUND_KIND_TEXT}}, {{FUND_TARGET}}, {{FUND_TARGET_TEXT}}, {{FUND_SOURCE}}   Art, Ziel und Quelle des Fundstücks (fund)
   - {{FUND_TEXT}}           Inhalt des Fundstücks, im Formular änderbar (fund)
@@ -36,6 +41,8 @@
   - character.talk.switch   figure, until   → neues Gespräch mit anderer Figur
   - character.talk.apply    figure, choices [{index, field, text}] der angekreuzten Erkenntnisse; erst nach Klick auf „Ausführen“;
                             der Assistent übernimmt mit character.update nur diese Felder
+  - character.update        character_id, series_knowledge {volumes, blocked}   „Wissen einschränken“ (start, #1624);
+                            erst nach Klick; der Assistent speichert mit `characters.py update`
   - character.talk.save     figure   „Gespräch sichern“: Sitzungssicherung als Übergabe in Git (Branch/PR), kein Fortsetzen der
                             alten Konversation; die nächste Sitzung setzt an Figur und Stelle (until) fort (#1508)
   - character.talk.capture  figure, kind, target, text, decision (apply|keep|later|discard)   Fundstück aus dem Gespräch (#1508);
@@ -76,6 +83,21 @@
         <option value="">{{t:ui.talk_whole_book}}</option>
         {{#PLACES}}<option value="{{P_VALUE}}">{{P_LABEL}}</option>{{/PLACES}}
       </select></label>
+    </div>
+
+    <div id="gw-tk-sk" data-gw-if="SK_ENABLED" data-volumes="{{SK_VOLUME_LIST}}" data-saved="{{SK_SAVED}}" style="border-top:0.5px solid var(--border);padding-top:var(--pad-md);display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:14px;font-weight:500">{{t:ui.sk_title}}</div>
+      <div class="meta" style="line-height:1.5">{{t:ui.sk_hint}}</div>
+      <div class="row" style="flex-wrap:wrap;gap:10px">
+        {{#SK_VOLUMES}}<label class="row" style="font-size:13px"><input type="checkbox" class="skv" value="{{SKV_N}}"> {{SKV_LABEL}}</label>{{/SK_VOLUMES}}
+      </div>
+      <label class="meta" style="display:block">{{t:ui.sk_blocked}}
+        <input type="text" id="gw-tk-sk-blocked" value="{{SK_BLOCKED}}" aria-label="{{t:ui.sk_blocked}}" style="width:100%;margin-top:4px">
+      </label>
+      <div class="row" style="justify-content:flex-end">
+        <span id="gw-tk-sk-saved" class="meta" style="display:none">{{t:ui.sk_saved}}</span>
+        <button type="button" class="gw-btn" id="gw-tk-sk-save">{{t:ui.sk_save}}</button>
+      </div>
     </div>
 
     <div id="gw-tk-hint" class="meta" style="line-height:1.5">{{t:ui.talk_active_hint}}</div>
@@ -141,10 +163,25 @@ function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
     else p.textContent=(name||'?').charAt(0).toUpperCase();
   }
   portrait($('gw-tk-pic')&&$('gw-tk-pic').dataset.src,ds.name);
+  // Wissen einschränken (#1624): Bände und gesperrte Abschnitte/Stichwörter der Figur; geschrieben wird erst nach Klick.
+  var skBox=$('gw-tk-sk');
+  if(skBox){
+    (skBox.dataset.volumes||'').split(',').map(function(v){return v.trim();}).filter(Boolean).forEach(function(v){
+      var c=box.querySelector('.skv[value="'+v+'"]');if(c)c.checked=true;});
+    if(skBox.dataset.saved==='1')$('gw-tk-sk-saved').style.display='';
+    $('gw-tk-sk-save').addEventListener('click',function(){
+      var vols=Array.prototype.slice.call(box.querySelectorAll('.skv')).filter(function(x){return x.checked;}).map(function(x){return +x.value;});
+      var blocked=($('gw-tk-sk-blocked').value||'').split(',').map(function(x){return x.trim();}).filter(Boolean);
+      lock();
+      gwSend(tr("ui.sk_message",{name:ds.name||'',volumes:vols.join(', ')||tr("ui.sk_none"),blocked:blocked.join(', ')||tr("ui.sk_none")}),
+        'character.update',{character_id:ds.figure,series_knowledge:{volumes:vols,blocked:blocked}});
+    });
+  }
   if(until&&ds.until)until.value=ds.until;
   var cards=Array.prototype.slice.call(box.querySelectorAll('.ins'));
   show('gw-tk-who',phase!=='start'&&!!ds.name);
   show('gw-tk-pick',phase==='start'||phase==='active');
+  show('gw-tk-sk',phase==='start');
   show('gw-tk-hint',phase==='active');
   show('gw-tk-ins',phase==='insights');
   show('gw-tk-eval',phase==='active');
