@@ -172,6 +172,38 @@ console.log('All 30 migrated script contracts preserve the original action logic
   sent=run(true,true);
   assert.equal(sent.length,2);assert.equal(parseMessage(sent[0]).action,'character.talk.apply');assert.equal(parseMessage(sent[1]).action,'character.talk.save');
 }
+// Wissen einschränken in der Steuerkarte (GhostWriter #1624): Bände und gesperrte Angaben je Figur
+{
+  for(const lang of ['de','en']){
+    const html=GW.renderHtml('figurengespraech',{LANGUAGE:lang,TALK_PHASE:'start',SK_ENABLED:1,SK_VOLUME_LIST:'1,2',SK_BLOCKED:'Ostheim',SK_SAVED:1,
+      SK_VOLUMES:[{SKV_N:1,SKV_LABEL:'Band 1'},{SKV_N:2,SKV_LABEL:'Band 2'}],FIGURES:[{F_ID:'char-opi',F_NAME:'Opi'}],PLACES:[]},lang);
+    assert(html.includes('data-volumes="1,2"')&&html.includes('data-saved="1"')&&html.includes('class="skv" value="2"'),lang);
+    assert(!/\{\{t:/.test(html)&&!html.includes('{{SKV'),lang);
+    assert(lang==='de'?html.includes('Wissen einschränken')&&html.includes('Einschränkung speichern')
+      :html.includes('Restrict knowledge')&&html.includes('Save restriction'));
+  }
+  const tmpl=fs.readFileSync(path.join(root,'templates','figurengespraech.html'),'utf8');
+  assert(tmpl.includes("'character.update'")&&tmpl.includes('series_knowledge'),'Schreiben nur über character.update');
+  const sent=[],handlers={},els={},skv=[1,2].map(n=>({value:String(n),checked:n===2}));
+  const cls=()=>({toggle(){},add(){}});
+  const el=id=>({id,dataset:{},style:{},textContent:'',disabled:false,classList:cls(),value:'',options:[{text:'x'}],selectedIndex:0,
+    addEventListener:(t,fn)=>handlers[id]=fn,querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},parentNode:null,remove(){}});
+  for(const id of ['gw-tk','gw-tk-pic','gw-tk-fig','gw-tk-until','gw-tk-who','gw-tk-pick','gw-tk-sk','gw-tk-hint','gw-tk-ins','gw-tk-eval','gw-tk-fund','gw-tk-start','gw-tk-end','gw-tk-place','gw-tk-switch','gw-tk-apply','gw-tk-discard','gw-tk-fig-l','gw-tk-save','gw-tk-take','gw-tk-eval-on','gw-tk-sk-blocked','gw-tk-sk-save','gw-tk-sk-saved'])els[id]=el(id);
+  els['gw-tk'].dataset={phase:'start',figure:'char-opi',name:'Opi'};
+  els['gw-tk'].querySelectorAll=s=>s==='.skv'?skv:[];
+  els['gw-tk-sk'].dataset={volumes:'1,2',saved:''};
+  els['gw-tk-sk-blocked'].value='Ostheim, Band 3';
+  els['gw-tk-fig'].value='Opi';
+  const script=tmpl.match(/<script>([\s\S]*?)<\/script>/)[1];
+  vm.runInNewContext('(function(tr){'+script+'})(tr)',{document:{getElementById:id=>els[id]||null,createElement:()=>({style:{},className:'',appendChild(){}})},
+    GW:{message:(t,a,d)=>realGW.message(t,a,d)},tr:k=>k,sendPrompt:s=>sent.push(s)});
+  handlers['gw-tk-sk-save']();
+  assert.equal(sent.length,1,'genau eine Nachricht');
+  const m=parseMessage(sent[0]);
+  assert.equal(m.action,'character.update');
+  assert.equal(m.character_id,'char-opi');
+  assert.deepEqual(m.series_knowledge,{volumes:[2],blocked:['Ostheim','Band 3']});
+}
 // Scheiben der Projektübersicht (GhostWriter #674): Rahmen und Kopf nur in der Kopf-Scheibe
 {
   const tmpl=fs.readFileSync(path.join(root,'templates','projektuebersicht.html'),'utf8');
