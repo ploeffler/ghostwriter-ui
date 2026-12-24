@@ -158,7 +158,7 @@ class VersionTest(unittest.TestCase):
 
     def test_repository_version_is_valid_and_built(self):
         version = build.read_version(ROOT / 'VERSION')
-        self.assertTrue(version.startswith('1.'), version)
+        self.assertRegex(version, r'^\d+\.\d+\.\d+', version)
         built = (ROOT / 'dist' / 'gw.js').read_text(encoding='utf-8')
         self.assertIn(f'/* GhostWriter UI {version} ', built.splitlines()[0])
         self.assertIn(f'var VERSION="{version}";', built)
