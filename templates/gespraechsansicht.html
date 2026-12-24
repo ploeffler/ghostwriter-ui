@@ -1,0 +1,186 @@
+<!--
+  Vorlage: Gesprächsansicht – Verlauf eines Figurengesprächs (GhostWriter #431)
+
+  Anzeige mit Aktionsleiste. Sie zeigt ein geführtes Gespräch als Verlauf und die Ausbeute; ein Widget kann die
+  Chatbeiträge nicht lesen, deshalb liefert der Assistent den Verlauf als Daten. Nichts wird von selbst gespeichert
+  oder ins Figurenprofil übernommen: Übernehmen und Sichern brauchen je einen eigenen Haken und den Klick auf
+  „Ausführen“.
+
+  Aufbau:
+  - Kopf: Symbol, „Gesprächsansicht“, Hinweis „Gespräch gesichert“ (nur wenn TA_SAVED gesetzt ist)
+  - Wer: Profilbild (freigegebenes Referenzbild, #417; leer = Anfangsbuchstabe), Figur, Wissensstand, Datum
+  - Verlauf: je Beitrag Sprecher und Text; ohne Beiträge ein Hinweis
+  - Ausbeute: zwei unabhängige Schalter „Gespräch sichern“ und „Erkenntnisse übernehmen“, je Erkenntnis eine
+    Checkbox (erst nach der Erlaubnis ankreuzbar), nichts vorangehakt, „Ausführen“ schreibt
+  - Leiste: „Verwerfen“, „Stelle ändern“, „Figur wechseln“, „Gespräch fortsetzen“, „Ausführen“
+
+  Platzhalter (Text wird von gw.js HTML-maskiert):
+  - {{TA_FIGURE_ID}}, {{TA_FIGURE_NAME}}   Figur des Gesprächs
+  - {{TA_PORTRAIT}}        Profilbild als kleine Daten-URL; leer = Anfangsbuchstabe
+  - {{TA_UNTIL}}, {{TA_UNTIL_TEXT}}   Stelle als Eingabewert (z. B. 2.3) und als Text (z. B. „Kapitel 2“); leer = ganzes Buch
+  - {{TA_KNOWLEDGE_TEXT}}  woher der Wissensstand kommt, z. B. „7 Ereignisse, 5 belegt, 2 angenähert“
+  - {{TA_DATE_TEXT}}       „Gespräch vom 24.12.2026“ (sprachgerecht vom Assistenten)
+  - {{TA_SAVED}}           1 = Gespräch ist gesichert (Branch/PR), zeigt den Hinweis im Kopf
+  - {{TA_EMPTY}}           1 = keine Beiträge, zeigt den Leerhinweis
+  Wiederholung zwischen {{#TURNS}} und {{/TURNS}} (Verlauf): {{T_ROLE}} (author | figure), {{T_NAME}} (Sprecher),
+  {{T_TEXT}} (Beitrag)
+  Wiederholung zwischen {{#INSIGHTS}} und {{/INSIGHTS}} (Ausbeute): {{I_IDX}}, {{I_FIELD}} (Profilfeld: traits, voice,
+  short, appearance, age, description, notes oder relation), {{I_FIELD_TEXT}} (Name des Feldes), {{I_TEXT}} (Vorschlag),
+  {{I_CURRENT}} (bisheriger Wert)
+  Wiederholung zwischen {{#FIGURES}} und {{/FIGURES}} (Figur wechseln): {{F_ID}}, {{F_NAME}}
+  Wiederholung zwischen {{#PLACES}} und {{/PLACES}} (Stelle ändern): {{P_VALUE}} (leer = ganzes Buch), {{P_LABEL}}
+
+  Aktionen (Klartextzeile plus Kurzform `gw:aktion schlüssel=wert`, siehe templates/ui/BEFUELLUNG.md):
+  - character.talk.start    figure, until   „Gespräch fortsetzen“ bzw. an derselben Stelle weiterreden
+  - character.talk.until    until           „Stelle ändern“
+  - character.talk.switch   figure, until   „Figur wechseln“
+  - character.talk.apply    figure, choices [{index, field, text}] der angekreuzten Erkenntnisse; erst nach „Ausführen“
+  - character.talk.save     figure          „Gespräch sichern“ (Sitzungssicherung als Übergabe in Git)
+  - form.cancel (form: character.talk.apply)
+
+  Voraussetzungen der Darstellungsumgebung: CSS-Variablen des Hosts, Tabler-Icons (ti-*) und sendPrompt(text).
+-->
+<h2 class="sr-only">{{t:ui.ta_title}}</h2>
+<style>
+.gw-ta select{font:inherit;font-size:14px;padding:6px 8px;border:0.5px solid var(--border-strong);border-radius:8px;background:var(--surface-1);color:var(--text-primary);min-width:0}
+.gw-ta .row{display:flex;gap:var(--gap-sm);flex-wrap:wrap;align-items:center}
+.gw-ta .pic{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--surface-2);border:0.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:500;color:var(--text-secondary);flex:none;overflow:hidden}
+.gw-ta .meta{font-size:12px;color:var(--text-muted);line-height:1.5}
+.gw-ta .meta:empty{display:none}
+.gw-ta .badge{font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;border:0.5px solid var(--border-accent);background:var(--bg-accent);color:var(--text-accent)}
+.gw-ta .turn{display:flex;flex-direction:column;gap:2px;padding:8px 11px;border:0.5px solid var(--border);border-radius:var(--radius);background:var(--surface-2)}
+.gw-ta .turn[data-role="figure"]{background:var(--surface-1);border-color:var(--border-strong)}
+.gw-ta .turn .who{font-size:12px;font-weight:500;color:var(--text-secondary)}
+.gw-ta .turn .txt{font-size:14px;line-height:1.55;white-space:pre-wrap}
+.gw-ta .ins{border:0.5px solid var(--border);border-radius:var(--radius);background:var(--surface-2);padding:10px 12px;display:flex;gap:var(--gap-sm);align-items:flex-start}
+.gw-ta .ins.off{opacity:0.7}
+.gw-btn{padding:9px 16px;border-radius:var(--radius);font:inherit;font-size:14px;font-weight:500;cursor:pointer;border:0.5px solid var(--border-strong);background:transparent;color:var(--text-primary)}
+.gw-btn.pri{border-color:var(--border-accent);background:var(--bg-accent);color:var(--text-accent)}
+.gw-btn:disabled{opacity:0.45;cursor:default}
+</style>
+<div style="padding:1rem 0">
+  <div class="gw-ta" id="gw-ta" data-figure="{{TA_FIGURE_ID}}" data-name="{{TA_FIGURE_NAME}}" data-until="{{TA_UNTIL}}" style="border:0.5px solid var(--border);border-radius:16px;background:var(--surface-1);padding:var(--pad-lg);display:flex;flex-direction:column;gap:var(--gap-md)">
+    <div style="font-size:18px;font-weight:500;display:flex;align-items:center;gap:8px">
+      <i class="ti ti-messages" style="color:var(--text-secondary)" aria-hidden="true"></i>{{t:ui.ta_title}}
+      <span class="badge" data-gw-if="TA_SAVED">{{t:ui.ta_saved}}</span>
+    </div>
+
+    <div class="row" data-gw-if="TA_FIGURE_NAME" style="align-items:flex-start">
+      <span class="pic" id="gw-ta-pic" data-src="{{TA_PORTRAIT}}" aria-hidden="true"></span>
+      <div>
+        <div style="font-weight:500">{{TA_FIGURE_NAME}}</div>
+        <div class="meta">{{t:ui.talk_until}}: {{TA_UNTIL_TEXT}}</div>
+        <div class="meta">{{TA_KNOWLEDGE_TEXT}}</div>
+        <div class="meta">{{TA_DATE_TEXT}}</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:14px;font-weight:500">{{t:ui.ta_transcript}}</div>
+      {{#TURNS}}
+      <div class="turn" data-role="{{T_ROLE}}">
+        <div class="who">{{T_NAME}}</div>
+        <div class="txt">{{T_TEXT}}</div>
+      </div>
+      {{/TURNS}}
+      <div class="meta" data-gw-if="TA_EMPTY">{{t:ui.ta_empty}}</div>
+    </div>
+
+    <div id="gw-ta-ins" style="display:flex;flex-direction:column;gap:6px">
+      <div class="meta" style="line-height:1.5">{{t:ui.talk_insights_hint}}</div>
+      <div class="ins" style="display:block">
+        <label class="row" style="font-size:13px"><input type="checkbox" id="gw-ta-save"> {{t:ui.talk_save}}</label>
+        <div class="meta" style="line-height:1.5">{{t:ui.talk_save_hint}}</div>
+      </div>
+      <div class="ins" style="display:block">
+        <label class="row" style="font-size:13px"><input type="checkbox" id="gw-ta-take"> {{t:ui.talk_take}}</label>
+        <div class="meta" style="line-height:1.5">{{t:ui.talk_take_hint}}</div>
+      </div>
+      {{#INSIGHTS}}
+      <div class="ins" data-idx="{{I_IDX}}" data-field="{{I_FIELD}}">
+        <input type="checkbox" class="on" aria-label="{{t:ui.apply_2}}" style="margin-top:6px">
+        <div style="flex:1;min-width:0"><div class="meta">{{I_FIELD_TEXT}}</div><div class="txt">{{I_TEXT}}</div><div class="meta">{{t:ui.talk_current}} {{I_CURRENT}}</div></div>
+      </div>
+      {{/INSIGHTS}}
+      <div id="gw-ta-none" class="meta">{{t:ui.talk_none}}</div>
+    </div>
+
+    <div class="row" id="gw-ta-pick" style="display:none">
+      <label class="row" id="gw-ta-fig-l">{{t:ui.talk_figure}} <select id="gw-ta-fig" aria-label="{{t:ui.talk_figure}}">
+        {{#FIGURES}}<option value="{{F_NAME}}" data-id="{{F_ID}}">{{F_NAME}}</option>{{/FIGURES}}
+      </select></label>
+      <label class="row">{{t:ui.talk_until}} <select id="gw-ta-until" aria-label="{{t:ui.talk_until}}">
+        <option value="">{{t:ui.talk_whole_book}}</option>
+        {{#PLACES}}<option value="{{P_VALUE}}">{{P_LABEL}}</option>{{/PLACES}}
+      </select></label>
+    </div>
+
+    <div class="row" style="justify-content:flex-end;border-top:0.5px solid var(--border);padding-top:var(--pad-md)">
+      <button type="button" class="gw-btn" id="gw-ta-discard">{{t:ui.discard}}</button>
+      <button type="button" class="gw-btn" id="gw-ta-place">{{t:ui.talk_change_place}}</button>
+      <button type="button" class="gw-btn" id="gw-ta-switch">{{t:ui.talk_switch}}</button>
+      <button type="button" class="gw-btn" id="gw-ta-continue">{{t:ui.ta_continue}}</button>
+      <button type="button" class="gw-btn pri" id="gw-ta-apply">{{t:ui.talk_finish}}</button>
+    </div>
+  </div>
+</div>
+<script>
+function gwSend(text,action,data){sendPrompt(GW.message(text,action,data));}
+(function(){
+  var box=document.getElementById('gw-ta');
+  if(!box)return;
+  var ds=box.dataset||{},$=function(id){return document.getElementById(id);};
+  var fig=$('gw-ta-fig'),until=$('gw-ta-until');
+  function portrait(src,name){
+    var p=$('gw-ta-pic');if(!p)return;p.textContent='';
+    if(src){var i=document.createElement('img');i.src=src;i.alt='';i.className='pic';i.style.border='0';p.appendChild(i);}
+    else p.textContent=(name||'?').charAt(0).toUpperCase();
+  }
+  portrait($('gw-ta-pic')&&$('gw-ta-pic').dataset.src,ds.name);
+  if(until&&ds.until)until.value=ds.until;
+  if(fig&&ds.name)fig.value=ds.name;
+  var cards=Array.prototype.slice.call(box.querySelectorAll('.ins[data-idx]'));
+  var none=$('gw-ta-none');
+  if(cards.length&&none&&none.parentNode)none.parentNode.removeChild(none);
+  function lock(){box.querySelectorAll('input,select,button').forEach(function(x){x.disabled=true;});box.style.opacity='0.6';}
+  function placeText(){return until&&until.value?until.options[until.selectedIndex].text:tr("ui.talk_whole_book");}
+  function startText(name){var u=until?until.value:'';return u?tr("ui.talk_message_start_until",{name:name,until:u}):tr("ui.talk_message_start",{name:name});}
+  function openPick(withFigure){var pick=$('gw-ta-pick');if(!pick)return;pick.style.display='';var l=$('gw-ta-fig-l');if(l)l.style.display=withFigure?'':'none';}
+  var cont=$('gw-ta-continue'),place=$('gw-ta-place'),sw=$('gw-ta-switch');
+  if(cont)cont.addEventListener('click',function(){
+    var name=fig&&fig.value?fig.value:ds.name;if(!name)return;lock();
+    gwSend(startText(name),'character.talk.start',{figure:name,until:until&&until.value?until.value:undefined});
+  });
+  if(place)place.addEventListener('click',function(){
+    var pick=$('gw-ta-pick');
+    if(pick&&pick.dataset.open!=='1'){pick.dataset.open='1';openPick(false);place.textContent=tr("ui.talk_apply_place");return;}
+    lock();gwSend(tr("ui.talk_message_until",{until:placeText()}),'character.talk.until',{until:until&&until.value?until.value:'book'});
+  });
+  if(sw)sw.addEventListener('click',function(){
+    var pick=$('gw-ta-pick');
+    if(pick&&pick.dataset.open!=='1'){pick.dataset.open='1';openPick(true);sw.textContent=tr("ui.talk_apply_switch");return;}
+    var name=fig&&fig.value?fig.value:'';if(!name)return;lock();
+    gwSend(startText(name),'character.talk.switch',{figure:name,until:until&&until.value?until.value:undefined});
+  });
+  // Ausbeute: nichts vorangehakt. „Erkenntnisse übernehmen“ ist die Erlaubnis, nicht die Auswahl – erst danach
+  // sind die Felder ankreuzbar; ohne Haken wird nichts gesichert und nichts übernommen.
+  var save=$('gw-ta-save'),take=$('gw-ta-take'),apply=$('gw-ta-apply');
+  function choices(){return cards.filter(function(c){var on=c.querySelector('.on');return !!(on&&on.checked);}).map(function(c){var t=c.querySelector('.txt');return {index:+c.dataset.idx,field:c.dataset.field,text:t?t.textContent.trim():''};});}
+  function refresh(){
+    var takeOn=!!(take&&take.checked);
+    cards.forEach(function(c){var on=c.querySelector('.on');if(!on)return;on.disabled=!takeOn;if(!takeOn)on.checked=false;if(c.classList)c.classList.toggle('off',!takeOn||!on.checked);});
+    if(apply){var n=takeOn?choices().length:0;apply.textContent=n?tr("ui.talk_apply_count",{n:n}):tr("ui.talk_finish");}
+  }
+  box.addEventListener('change',refresh);
+  if(apply)apply.addEventListener('click',function(){
+    var ch=(take&&take.checked)?choices():[],keep=!!(save&&save.checked);
+    lock();
+    if(!ch.length&&!keep){gwSend(tr("ui.talk_finish_none"),'form.cancel',{form:'character.talk.apply'});return;}
+    if(ch.length)gwSend(tr("ui.talk_message_apply",{n:ch.length,name:ds.name}),'character.talk.apply',{figure:ds.figure||ds.name,choices:ch});
+    if(keep)gwSend(tr("ui.talk_save_message",{name:ds.name}),'character.talk.save',{figure:ds.figure||ds.name});
+  });
+  var disc=$('gw-ta-discard');
+  if(disc)disc.addEventListener('click',function(){lock();gwSend(tr("ui.talk_message_discard"),'form.cancel',{form:'character.talk.apply'});});
+  refresh();
+})();
+</script>
