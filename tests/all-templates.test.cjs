@@ -1,4 +1,4 @@
-const {loadGW}=require('./helpers.cjs');
+const {loadGW,parseMessage}=require('./helpers.cjs');
 const realGW=loadGW();
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,7 +9,7 @@ const de=JSON.parse(fs.readFileSync(path.join(root,'i18n/de.json'),'utf8'));
 const context={window:{}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'dist/gw.js'),'utf8'),context);
 const GW=context.window.GW;
-assert.equal(GW.templates.length,49);
+assert.equal(GW.templates.length,50);
 for(const name of GW.templates){
   assert.equal(GW.supports(name,'en'),true,name);
   const input={LANGUAGE:'en',SECTION_TITLE:'Titel {{PROJECT_TITLE}} <b>',MANUSCRIPT:'Noch nicht begonnen. {{t:ui.description}} <script>',TITLE:'Titel',CHAPTER_NUMBER:3,SECTION_NUMBER:'3.2'};
@@ -62,7 +62,7 @@ approval(true,false);approval(false,false);approval(false,true);
   const en=GW.renderHtml('warteschlange',{QUEUE_EMPTY:'1',QUEUE_BOOK:'Book',QUEUE_COUNT_TEXT:'no jobs'},'en');
   assert(en.includes('Background queue')&&en.includes('No jobs in the queue.'));
 }
-console.log('All 49 bilingual templates: compilation, fallback, immutable data and approval gates passed');
+console.log('All 50 bilingual templates: compilation, fallback, immutable data and approval gates passed');
 // Rückübersetzung ausschließlich der Quelltextliterale: IDs, Selektoren,
 // Bedingungen, strukturierte Aktionen und Freigaberegeln müssen identisch bleiben.
 const crypto=require('node:crypto');
@@ -126,6 +126,51 @@ console.log('All 30 migrated script contracts preserve the original action logic
   }
   for(const action of ['character.talk.capture','anecdote.capture','character.talk.evaluate'])assert(tmpl.includes("'"+action+"'"),action);
   assert(tmpl.includes("ds.kind==='anekdote'?'anecdote.capture':'character.talk.capture'"),'Anekdote über anecdote.capture');
+}
+// Gesprächsansicht (GhostWriter #431): Verlauf, Profilbild und Ausbeute ohne Vorauswahl
+{
+  for(const lang of ['de','en']){
+    const html=GW.renderHtml('gespraechsansicht',{LANGUAGE:lang,TA_FIGURE_ID:'char-opi',TA_FIGURE_NAME:'Opi <b>',TA_UNTIL:'2.3',TA_UNTIL_TEXT:'bis 2.3',
+      TA_KNOWLEDGE_TEXT:'7 Ereignisse, 5 belegt',TA_DATE_TEXT:'Gespräch vom 24.12.2026',TA_SAVED:1,
+      TURNS:[{T_ROLE:'figure',T_NAME:'Opi',T_TEXT:'<i>Moin</i> {{PROJECT_TITLE}}'},{T_ROLE:'author',T_NAME:'Du',T_TEXT:'Hallo'}],
+      INSIGHTS:[{I_IDX:0,I_FIELD:'traits',I_FIELD_TEXT:'Eigenschaften',I_TEXT:'<b>geduldig</b>',I_CURRENT:'brummig'}],
+      FIGURES:[{F_ID:'char-opi',F_NAME:'Opi'}],PLACES:[{P_VALUE:'2',P_LABEL:'bis Kapitel 2'}]},lang);
+    assert(!html.includes('Opi <b>')&&!html.includes('<i>Moin</i>')&&!html.includes('<b>geduldig</b>')&&!/\{\{t:/.test(html),lang);
+    assert(html.includes('data-role="figure"')&&html.includes('data-role="author"'),'Rollen im Verlauf');
+    assert(!/class="on"[^>]*\schecked/.test(html),'Erkenntnisse sind nie vorangehakt');
+    assert(!/id="gw-ta-save"[^>]*\schecked/.test(html)&&!/id="gw-ta-take"[^>]*\schecked/.test(html),'Schalter nie vorangehakt');
+    assert(lang==='de'?html.includes('Gesprächsansicht')&&html.includes('Gesprächsverlauf')&&html.includes('Gespräch gesichert')
+      :html.includes('Conversation view')&&html.includes('Conversation transcript')&&html.includes('Conversation saved'));
+  }
+  const tmpl=fs.readFileSync(path.join(root,'templates','gespraechsansicht.html'),'utf8');
+  for(const action of ['character.talk.start','character.talk.until','character.talk.switch','character.talk.apply','character.talk.save','form.cancel'])assert(tmpl.includes("'"+action+"'"),action);
+  assert(tmpl.includes('(take&&take.checked)?choices():[]'),'Erkenntnisse nur mit Schalter übernehmen');
+  assert(tmpl.includes('ui.talk_finish_none'),'ohne Haken wird nichts gesichert und nichts übernommen');
+  // Verhalten: nichts wird ohne Haken ins Profil geschrieben; beide Schalter laufen getrennt.
+  const en=JSON.parse(fs.readFileSync(path.join(root,'i18n/en.json'),'utf8'));
+  function run(takeOn,saveOn){
+    const sent=[],handlers={},els={};
+    const cls=()=>({toggle(){},add(){}});
+    const cards=[0,1].map(i=>({dataset:{idx:String(i),field:'traits'},querySelector:s=>s==='.on'?{checked:true,disabled:false}:s==='.txt'?{textContent:' Vorschlag '+i+' '}:null,classList:cls()}));
+    const el=id=>({id,dataset:{},style:{},textContent:'',disabled:false,classList:cls(),value:'',options:[],selectedIndex:0,
+      addEventListener:(t,fn)=>handlers[id]=fn,querySelector:()=>null,querySelectorAll:()=>[],appendChild(){},parentNode:null});
+    for(const id of ['gw-ta','gw-ta-pic','gw-ta-save','gw-ta-take','gw-ta-apply','gw-ta-discard','gw-ta-continue','gw-ta-place','gw-ta-switch','gw-ta-pick','gw-ta-fig','gw-ta-until','gw-ta-fig-l','gw-ta-none'])els[id]=el(id);
+    els['gw-ta'].querySelectorAll=s=>s==='.ins[data-idx]'?cards:[];
+    els['gw-ta'].addEventListener=(t,fn)=>handlers.box=fn;
+    els['gw-ta-save'].checked=saveOn;els['gw-ta-take'].checked=takeOn;
+    const script=tmpl.match(/<script>([\s\S]*?)<\/script>/)[1];
+    vm.runInNewContext('(function(tr){'+script+'})(tr)',{document:{getElementById:id=>els[id]||null,createElement:()=>({style:{},className:'',appendChild(){}})},
+      GW:{message:(t,a,d)=>realGW.message(t,a,d)},tr:k=>en[k],sendPrompt:s=>sent.push(s)});
+    handlers['gw-ta-apply']();
+    return sent;
+  }
+  let sent=run(false,false);
+  assert.equal(sent.length,1);assert.equal(parseMessage(sent[0]).action,'form.cancel','ohne Haken kein Profilschreiben');
+  sent=run(true,false);
+  assert.equal(sent.length,1);assert.equal(parseMessage(sent[0]).action,'character.talk.apply');
+  assert.equal(parseMessage(sent[0]).choices.length,2,'nur angekreuzte Erkenntnisse');
+  sent=run(true,true);
+  assert.equal(sent.length,2);assert.equal(parseMessage(sent[0]).action,'character.talk.apply');assert.equal(parseMessage(sent[1]).action,'character.talk.save');
 }
 // Scheiben der Projektübersicht (GhostWriter #674): Rahmen und Kopf nur in der Kopf-Scheibe
 {
